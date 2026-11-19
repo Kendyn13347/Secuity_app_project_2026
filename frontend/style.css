@@ -1,0 +1,32 @@
+:root { --fg: #1d2330; --muted: #5d6675; --line: #d9dee7; --accent: #2457c5; --danger: #b42318; --bg: #f5f7fa; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg); }
+header { padding: 20px 24px 8px; }
+h1 { margin: 0; font-size: 22px; }
+h2 { margin: 0 0 12px; font-size: 17px; }
+.sub, .hint { color: var(--muted); font-size: 13px; margin: 4px 0 8px; }
+main { display: grid; gap: 16px; padding: 16px 24px 40px; max-width: 760px; }
+section { display: grid; gap: 16px; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 18px; }
+label { display: block; margin: 8px 0; font-weight: 500; }
+input, select { display: block; width: 100%; margin-top: 4px; padding: 8px; font: inherit; border: 1px solid var(--line); border-radius: 6px; }
+button { font: inherit; padding: 8px 14px; margin: 6px 6px 0 0; border: 0; border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; }
+button:disabled { opacity: .5; cursor: wait; }
+button.secondary { background: #e7ecf5; color: var(--fg); }
+button.danger { background: var(--danger); }
+button.small { padding: 3px 8px; font-size: 13px; }
+.buttons { display: flex; flex-wrap: wrap; }
+.list { list-style: none; padding: 0; margin: 0 0 8px; }
+.list li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.tag { font-size: 12px; background: #e7ecf5; color: var(--muted); padding: 1px 8px; border-radius: 10px; font-weight: 500; }
+.stripe-box { padding: 10px; border: 1px solid var(--line); border-radius: 6px; }
+pre { background: var(--bg); padding: 10px; border-radius: 6px; overflow-x: auto; font-size: 12px; white-space: pre-wrap; }
+#flash { margin: 0 24px; padding: 0; }
+#flash.ok, #flash.error { padding: 10px 14px; border-radius: 6px; }
+#flash.ok { background: #e6f4ea; }
+#flash.error { background: #fde8e7; color: var(--danger); }
+details { margin-top: 12px; }
+.switch { margin: 12px 0 0; color: var(--muted); }
+button.link { background: none; color: var(--accent); padding: 0; margin: 0; text-decoration: underline; }
+[hidden] { display: none !important; }
+#flash:empty { display: none; }

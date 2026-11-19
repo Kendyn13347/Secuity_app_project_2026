@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student Transport - Account &amp; Payments</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://js.stripe.com/v3/" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>Student Transport Portal</h1>
+    <p class="sub">Team 2 vertical slice: sign-in, student ID, payments</p>
+  </header>
+  <div id="flash" role="status" aria-live="polite"></div>
+
+  <main>
+    <!-- Signed out -->
+    <section id="signed-out">
+      <div class="card" id="login-card">
+        <h2>Sign in</h2>
+        <form id="login-form">
+          <label>Email <input name="email" type="email" autocomplete="username" required></label>
+          <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+          <button type="submit">Sign in</button>
+        </form>
+        <p class="switch">Don't have an account? <button type="button" class="link" id="show-register">Create an account</button></p>
+        <details>
+          <summary>Forgot password?</summary>
+          <form id="forgot-form">
+            <label>Email <input name="email" type="email" required></label>
+            <button type="submit">Send reset link</button>
+          </form>
+        </details>
+      </div>
+      <div class="card" id="register-card" hidden>
+        <h2>Create an account</h2>
+        <form id="register-form">
+          <label>Email <input name="email" type="email" autocomplete="username" required></label>
+          <label>Password <input name="password" type="password" autocomplete="new-password" minlength="12" required></label>
+          <p class="hint">At least 12 characters. A passphrase of a few words works well.</p>
+          <button type="submit">Create account</button>
+        </form>
+        <p class="switch">Already have an account? <button type="button" class="link" id="show-login">Sign in</button></p>
+      </div>
+    </section>
+
+    <!-- Signed in -->
+    <section id="signed-in" hidden>
+      <div class="card">
+        <h2>Account</h2>
+        <p>Signed in as <strong id="me-email"></strong> <span id="me-role" class="tag"></span></p>
+        <button id="logout">Sign out</button>
+        <button id="logout-all" class="secondary">Sign out everywhere</button>
+      </div>
+
+      <div class="card">
+        <h2>Student ID</h2>
+        <p id="sid-status"></p>
+        <form id="sid-form">
+          <label>Student ID <input name="student_id" required maxlength="20"></label>
+          <label>Date of birth <input name="date_of_birth" type="date" required></label>
+          <button type="submit">Verify &amp; link</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Payment methods</h2>
+        <ul id="cards" class="list"></ul>
+        <form id="card-form">
+          <div id="stripe-area" hidden>
+            <label>Card details</label>
+            <div id="card-element" class="stripe-box"></div>
+            <p class="hint">Card details go straight to Stripe. Our server only receives a token.
+              Test card: 4242 4242 4242 4242, any future date, any CVC.</p>
+          </div>
+          <div id="fake-area" hidden>
+            <label>Test card (offline fake payments mode)
+              <select name="fake_pm">
+                <option value="pm_card_visa">Visa 4242</option>
+                <option value="pm_card_mastercard">Mastercard 4444</option>
+                <option value="pm_card_chargeDeclined">Visa 0002 (always declines)</option>
+              </select>
+            </label>
+          </div>
+          <button type="submit">Add card</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Book a ride <span class="tag">stub</span></h2>
+        <form id="book-form">
+          <label>Ride <select name="ride_id" id="ride-select"></select></label>
+          <label>Pay with <select name="payment_method_id" id="pay-select"></select></label>
+          <button type="submit" id="book-btn">Pay &amp; book</button>
+        </form>
+        <p id="book-result"></p>
+      </div>
+
+      <div class="card" id="admin-panel" hidden>
+        <h2>Support tools <span class="tag">admin</span></h2>
+        <form id="admin-find">
+          <label>User email <input name="email" type="email" required></label>
+          <button type="submit">Find</button>
+        </form>
+        <div id="admin-user" hidden>
+          <pre id="admin-summary"></pre>
+          <label>Reason <input id="admin-reason" maxlength="200" placeholder="e.g. student reported stolen card"></label>
+          <div class="buttons">
+            <button data-action="lock">Lock account</button>
+            <button data-action="unlock" class="secondary">Unlock</button>
+            <button data-action="force-password-reset">Force password reset</button>
+            <button data-action="revoke-sessions">Sign out all sessions</button>
+            <button data-action="payment-methods/disable">Disable payment methods</button>
+            <button data-action="audit" class="secondary">Show audit log</button>
+          </div>
+          <pre id="admin-audit"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

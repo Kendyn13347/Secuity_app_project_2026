@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reset password</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="reset.js" defer></script>
+</head>
+<body>
+  <header><h1>Reset your password</h1></header>
+  <div id="flash" role="status" aria-live="polite"></div>
+  <main>
+    <div class="card">
+      <form id="reset-form">
+        <label>New password <input name="new_password" type="password" autocomplete="new-password" minlength="12" required></label>
+        <p class="hint">At least 12 characters.</p>
+        <button type="submit">Set new password</button>
+      </form>
+      <p><a href="/">Back to sign in</a></p>
+    </div>
+  </main>
+</body>
+</html>

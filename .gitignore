@@ -67,3 +67,24 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# ---- Python / app (Team 2) ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Secrets: never commit real keys
+.env
+.env.*
+!.env.example
+
+# Local databases and dev email outbox
+*.db
+*.sqlite3
+dev_outbox/
+
+# TLS keys
+*.pem
+*.key
