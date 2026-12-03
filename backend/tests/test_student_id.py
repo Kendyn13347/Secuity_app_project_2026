@@ -1,5 +1,7 @@
+import pytest
+
 from app.models import StudentLink
-from tests.conftest import csrf, link_student, seed_registrar, signed_in
+from tests.conftest import csrf, link_student, seed_registrar, signed_in, without_cid
 
 
 def test_link_success(app, db):
@@ -8,20 +10,25 @@ def test_link_success(app, db):
     r = link_student(c)
     assert r.status_code == 201
     assert r.json()["linked"] is True
-    assert r.json()["student_id"] == "**001"  # masked in responses
+    assert r.json()["student_id"] == "STU-***001"  # masked in responses
     assert c.get("/api/auth/me").json()["user"]["student_id_verified"] is True
 
 
-def test_link_normalises_case_and_whitespace(app, db):
-    seed_registrar(db, student_id="AB-1234")
+@pytest.mark.parametrize("bad_id", ["S1001", "STU-12345", "STU-1234567", "stu-100001", "STU100001",
+                                    " STU-100001", "STU-10000A", "ABC-100001", "STU-100001\n", ""])
+def test_student_id_must_match_stu_format(app, db, bad_id):
+    seed_registrar(db)
     c = signed_in(app)
-    assert link_student(c, student_id="  ab-1234 ").status_code == 201
+    r = link_student(c, student_id=bad_id)
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "invalid_student_id_format"
+    assert "STU-######" in r.json()["error"]["message"]
 
 
 def test_invalid_id_rejected(app, db):
     seed_registrar(db)
     c = signed_in(app)
-    r = link_student(c, student_id="S9999")
+    r = link_student(c, student_id="STU-999999")
     assert r.status_code == 422
     assert r.json()["error"]["code"] == "student_id_not_verified"
 
@@ -30,9 +37,9 @@ def test_wrong_dob_rejected_with_same_message(app, db):
     seed_registrar(db)
     c = signed_in(app)
     wrong_dob = link_student(c, dob="2001-01-01")
-    unknown = link_student(c, student_id="S9999")
+    unknown = link_student(c, student_id="STU-999999")
     assert wrong_dob.status_code == 422
-    assert wrong_dob.json() == unknown.json()  # doesn't reveal which part was wrong
+    assert without_cid(wrong_dob) == without_cid(unknown)  # doesn't reveal which part was wrong
 
 
 def test_inactive_registrar_record_rejected(app, db):
@@ -47,6 +54,22 @@ def test_malformed_id_is_422(app, db):
     assert r.status_code == 422
 
 
+def test_lookups_rate_limited_per_ip_across_accounts(app, db, settings):
+    # Making lots of accounts doesn't get around the limit (rule 25).
+    seed_registrar(db)
+    per_account = settings.student_link_max_attempts
+    attempts = 0
+    n = 0
+    while attempts < settings.student_link_max_attempts_per_ip:
+        c = signed_in(app, f"guesser{n}@school.edu")
+        n += 1
+        for _ in range(min(per_account, settings.student_link_max_attempts_per_ip - attempts)):
+            assert link_student(c, dob="2000-01-01").status_code == 422
+            attempts += 1
+    fresh = signed_in(app, "fresh@school.edu")
+    assert link_student(fresh).status_code == 429
+
+
 def test_duplicate_id_cannot_link_to_second_account(app, db):
     seed_registrar(db)
     alice = signed_in(app, "alice@school.edu")
@@ -59,11 +82,11 @@ def test_duplicate_id_cannot_link_to_second_account(app, db):
 
 
 def test_account_can_only_link_one_id(app, db):
-    seed_registrar(db, "S1001")
-    seed_registrar(db, "S1002")
+    seed_registrar(db, "STU-100001")
+    seed_registrar(db, "STU-100002")
     c = signed_in(app)
-    assert link_student(c, "S1001").status_code == 201
-    r = link_student(c, "S1002")
+    assert link_student(c, "STU-100001").status_code == 201
+    r = link_student(c, "STU-100002")
     assert r.status_code == 409
     assert r.json()["error"]["code"] == "already_linked"
 
@@ -77,7 +100,7 @@ def test_link_attempts_rate_limited(app, db, settings):
 
 
 def test_link_requires_login(client):
-    r = client.post("/api/student-id/link", json={"student_id": "S1001", "date_of_birth": "2004-05-17"})
+    r = client.post("/api/student-id/link", json={"student_id": "STU-100001", "date_of_birth": "2004-05-17"})
     assert r.status_code == 401
 
 

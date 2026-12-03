@@ -74,13 +74,13 @@ def signed_in(app, email="alice@school.edu", password=STRONG_PW) -> TestClient:
     return c
 
 
-def seed_registrar(db, student_id="S1001", dob=dt.date(2004, 5, 17), active=True):
+def seed_registrar(db, student_id="STU-100001", dob=dt.date(2004, 5, 17), active=True):
     from app.models import RegistrarRecord
     db.add(RegistrarRecord(student_id=student_id, date_of_birth=dob, school="State University", is_active=active))
     db.commit()
 
 
-def link_student(c, student_id="S1001", dob="2004-05-17"):
+def link_student(c, student_id="STU-100001", dob="2004-05-17"):
     return c.post("/api/student-id/link", json={"student_id": student_id, "date_of_birth": dob}, headers=csrf(c))
 
 
@@ -89,3 +89,10 @@ def make_admin(db, email):
     u = db.query(User).filter_by(email=email).one()
     u.role = "admin"
     db.commit()
+
+
+def without_cid(response) -> dict:
+    """Error body minus the per-request correlation_id, for comparing two errors."""
+    body = response.json()
+    body["error"].pop("correlation_id", None)
+    return body

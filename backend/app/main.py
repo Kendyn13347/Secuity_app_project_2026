@@ -3,12 +3,12 @@ import logging
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .config import Settings, get_settings
 from .db import Base, make_engine, make_sessionmaker
-from .errors import error_body, install_error_handlers
+from .errors import error_response, install_error_handlers
+from .observability import CORRELATION_HEADER, install_log_redaction, new_correlation_id
 from .security.rate_limit import RateLimiter
 from .services.mailer import DevOutboxMailer, Mailer
 from .services.stripe_gateway import FakeStripeGateway, PaymentGateway, StripeGateway
@@ -35,6 +35,11 @@ def create_app(
     mailer: Mailer | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
+    install_log_redaction()  # rule 24
+    from .security.service_auth import VERTICAL_FIELDS
+    unknown = set(settings.service_tokens) - set(VERTICAL_FIELDS)
+    if unknown:
+        raise ValueError(f"SERVICE_TOKENS has unknown verticals: {sorted(unknown)}")
     app = FastAPI(
         title="Student Transport Portal - Security & Payments",
         # Hide interactive docs in prod to reduce attack surface.
@@ -62,6 +67,7 @@ def create_app(
 
     @app.middleware("http")
     async def security_middleware(request: Request, call_next):
+        cid = request.state.correlation_id = new_correlation_id(request)  # rule 23
         # Only accept JSON bodies on the API. Cross-site HTML forms can't send
         # application/json without a CORS preflight (which we never allow), so this
         # is an extra layer of CSRF defence for the pre-login endpoints.
@@ -69,11 +75,11 @@ def create_app(
                 and request.headers.get("content-length", "0") not in ("", "0")):
             ctype = request.headers.get("content-type", "").split(";")[0].strip().lower()
             if ctype != "application/json":
-                return JSONResponse(error_body("unsupported_media_type", "Send JSON (application/json)."),
-                                    status_code=415)
+                return error_response(request, 415, "unsupported_media_type", "Send JSON (application/json).")
 
         response = await call_next(request)
         h = response.headers
+        h[CORRELATION_HEADER] = cid
         h["X-Content-Type-Options"] = "nosniff"
         h["X-Frame-Options"] = "DENY"
         h["Referrer-Policy"] = "no-referrer"

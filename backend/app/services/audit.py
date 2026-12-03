@@ -6,8 +6,11 @@ careless caller can't put a password, token or card data into the log.
 from sqlalchemy.orm import Session
 
 from ..models import AuditEvent
+from ..observability import redact
 
-_FORBIDDEN_KEY_PARTS = ("password", "token", "secret", "card", "cvc", "cvv", "number", "dob", "birth")
+# Rule 24: no tokens, emails or names. Plus passwords and card data.
+_FORBIDDEN_KEY_PARTS = ("password", "token", "secret", "card", "cvc", "cvv", "number", "dob", "birth",
+                        "email", "name")
 
 
 def _scrub(details: dict | None) -> dict:
@@ -16,7 +19,8 @@ def _scrub(details: dict | None) -> dict:
         if any(part in key.lower() for part in _FORBIDDEN_KEY_PARTS):
             continue
         if isinstance(value, (str, int, float, bool)) or value is None:
-            clean[key] = value if not isinstance(value, str) else value[:200]
+            # Values are scrubbed too, in case an email or token sneaks into a free-text field.
+            clean[key] = value if not isinstance(value, str) else redact(value[:200])
     return clean
 
 

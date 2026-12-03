@@ -3,7 +3,7 @@ from datetime import timedelta
 
 from app.db import utcnow
 from app.models import AuditEvent, PasswordResetToken, User, UserSession
-from tests.conftest import STRONG_PW, csrf, login, make_client, register
+from tests.conftest import STRONG_PW, csrf, login, make_client, register, without_cid
 
 
 # ---------- registration ----------
@@ -20,6 +20,15 @@ def test_register_rejects_weak_password(client):
     r = register(client, password="short")
     assert r.status_code == 422
     assert r.json()["error"]["code"] == "weak_password"
+
+
+def test_register_requires_school_email(client):
+    for email in ("alice@gmail.com", "alice@school.edu.com"):
+        r = register(client, email=email)
+        assert r.status_code == 422
+        assert r.json()["error"]["code"] == "school_email_required"
+        assert r.json()["error"]["message"] == "Please enter a correct school email"
+    assert register(client, email="Alice@School.EDU").status_code == 201
 
 
 def test_register_duplicate_email_conflict(client):
@@ -61,7 +70,7 @@ def test_login_failure_messages_are_generic(client):
     wrong_pw = login(client, password="totally wrong password")
     no_user = login(client, email="nobody@school.edu")
     assert wrong_pw.status_code == no_user.status_code == 401
-    assert wrong_pw.json() == no_user.json()
+    assert without_cid(wrong_pw) == without_cid(no_user)
     assert wrong_pw.json()["error"]["message"] == "Invalid email or password."
 
 
@@ -217,3 +226,26 @@ def test_audit_log_never_contains_password(client, db):
     for ev in db.query(AuditEvent).all():
         assert STRONG_PW not in str(ev.details)
         assert "wrong password guess" not in str(ev.details)
+
+
+def test_login_expires_after_one_hour(client, db, settings):
+    from app.models import UserSession
+    assert settings.session_lifetime_minutes == 60
+    register(client)
+    r = login(client)
+    sess = db.query(UserSession).one()
+    lifetime = sess.expires_at - sess.created_at
+    assert timedelta(minutes=59) < lifetime <= timedelta(minutes=60)
+    assert "Max-Age=3600" in r.headers["set-cookie"]
+    # Activity doesn't extend it.
+    client.get("/api/auth/me")
+    db.refresh(sess)
+    assert sess.expires_at - sess.created_at <= timedelta(minutes=60)
+
+
+def test_session_lifetime_cannot_be_configured_above_one_hour(tmp_path):
+    import pytest
+    from pydantic import ValidationError
+    from app.config import Settings
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, session_lifetime_minutes=61)

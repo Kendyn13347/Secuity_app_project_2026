@@ -11,7 +11,7 @@ import re
 from datetime import date
 
 from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -23,25 +23,24 @@ from ..services import audit
 
 router = APIRouter(prefix="/student-id", tags=["student-id"])
 
-_ID_PATTERN = re.compile(r"^[A-Z0-9-]{4,20}$")
+# Rule 22: exactly "STU-" followed by six digits. Anything else is rejected.
+STUDENT_ID_PATTERN = re.compile(r"^STU-\d{6}$")
+STUDENT_ID_FORMAT_ERROR = "Student ID must be in the format STU-###### (STU- followed by 6 digits)."
 NOT_VERIFIED_MSG = "We couldn't verify that student ID. Check the ID and date of birth."
 
 
 class LinkIn(BaseModel):
-    student_id: str
+    student_id: str = Field(max_length=50)
     date_of_birth: date
 
-    @field_validator("student_id")
-    @classmethod
-    def _normalise(cls, v: str) -> str:
-        v = v.strip().upper()
-        if not _ID_PATTERN.match(v):
-            raise ValueError("Student ID must be 4-20 letters, digits or dashes.")
-        return v
+
+def check_student_id_format(student_id: str) -> None:
+    if not STUDENT_ID_PATTERN.fullmatch(student_id):
+        raise ApiError(422, "invalid_student_id_format", STUDENT_ID_FORMAT_ERROR)
 
 
 def mask(student_id: str) -> str:
-    return "*" * max(len(student_id) - 3, 0) + student_id[-3:]
+    return "STU-***" + student_id[-3:]
 
 
 def link_out(link: StudentLink | None) -> dict:
@@ -59,9 +58,20 @@ def get_link(user: User = Depends(get_current_user)):
 @router.post("/link", status_code=201)
 def link_student_id(body: LinkIn, request: Request, user: User = Depends(get_current_user),
                     db: Session = Depends(get_db), settings: Settings = Depends(get_settings)):
+    check_student_id_format(body.student_id)
     ip = client_ip(request)
-    request.app.state.rate_limiter.hit(f"student-link:{user.id}", settings.student_link_max_attempts,
-                                       settings.student_link_window_seconds)
+    # Rule 25: limit ID lookups per account AND per IP, so making many accounts doesn't help a guesser.
+    limiter = request.app.state.rate_limiter
+    try:
+        limiter.hit(f"student-link-ip:{ip}", settings.student_link_max_attempts_per_ip,
+                    settings.student_link_window_seconds)
+        limiter.hit(f"student-link:{user.id}", settings.student_link_max_attempts,
+                    settings.student_link_window_seconds)
+    except ApiError:
+        audit.record(db, "student_id.lookup.rate_limited", success=False, actor_user_id=user.id,
+                     target_user_id=user.id, ip=ip)
+        db.commit()
+        raise
     if user.student_link is not None:
         raise ApiError(409, "already_linked", "Your account already has a linked student ID.")
 

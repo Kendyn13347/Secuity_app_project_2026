@@ -31,14 +31,13 @@ def cookie_names(settings: Settings) -> tuple[str, str]:
 
 def create_session(db: Session, user: User, settings: Settings, ip: str | None, user_agent: str | None):
     token = new_token()
-    now = utcnow()
-    absolute = now + timedelta(hours=settings.session_absolute_hours)
+    expires = utcnow() + timedelta(minutes=settings.session_lifetime_minutes)
     sess = UserSession(
         token_hash=hash_token(token),
         csrf_token=secrets.token_urlsafe(32),
         user_id=user.id,
-        expires_at=min(now + timedelta(minutes=settings.session_idle_minutes), absolute),
-        absolute_expires_at=absolute,
+        expires_at=expires,
+        absolute_expires_at=expires,
         ip=ip,
         user_agent=(user_agent or "")[:255],
     )
@@ -48,7 +47,7 @@ def create_session(db: Session, user: User, settings: Settings, ip: str | None, 
 
 def set_session_cookies(response: Response, token: str, csrf_token: str, settings: Settings) -> None:
     session_name, csrf_name = cookie_names(settings)
-    max_age = settings.session_absolute_hours * 3600
+    max_age = settings.session_lifetime_minutes * 60
     response.set_cookie(session_name, token, max_age=max_age, path="/", httponly=True,
                         secure=settings.cookie_secure, samesite="lax")
     response.set_cookie(csrf_name, csrf_token, max_age=max_age, path="/", httponly=False,
@@ -68,8 +67,7 @@ def find_valid_session(db: Session, token: str, settings: Settings) -> UserSessi
         return None
     if sess.user.is_locked:
         return None
-    # Sliding idle timeout, capped by the absolute lifetime.
-    sess.expires_at = min(now + timedelta(minutes=settings.session_idle_minutes), sess.absolute_expires_at)
+    # Rule 21: fixed 1-hour lifetime from sign-in. Activity does not extend it.
     return sess
 
 

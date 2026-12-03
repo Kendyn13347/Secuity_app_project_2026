@@ -55,7 +55,6 @@ def get_auth(
         if not hmac.compare_digest(sent.encode(), sess.csrf_token.encode()):
             raise ApiError(403, "csrf_failed", "Missing or invalid CSRF token.")
 
-    db.commit()  # persist the sliding expiry
     return AuthContext(user=sess.user, session=sess)
 
 
@@ -81,7 +80,11 @@ def require_verified_student(user: User = Depends(get_current_user)) -> User:
     """Guard for ride booking. Other teams: add `Depends(require_verified_student)`
     to any endpoint that needs an eligible (verified) student."""
     link = user.student_link
-    if link is None or link.status != "verified":
+    if link is None:
         raise ApiError(403, "student_id_not_verified",
                        "You must link and verify your student ID before booking a ride.")
+    if link.status != "verified":
+        # e.g. on leave, graduated, suspended or withdrawn per the registrar record
+        raise ApiError(403, "not_transport_eligible",
+                       "Your student record isn't currently eligible for transportation. Contact student services.")
     return user

@@ -14,7 +14,8 @@ cd backend
 python3.11 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 cp ../.env.example .env                     # edit if you have Stripe test keys
-.venv/bin/python -m app.cli seed-registrar  # demo student IDs, e.g. S1001 / 2004-05-17
+.venv/bin/python -m app.cli import-students # 30 class seed students (asks for a shared demo password)
+.venv/bin/python -m app.cli seed-registrar  # practice IDs for the self-link flow, e.g. STU-900001 / 2004-05-17
 .venv/bin/python -m app.cli create-admin support@school.edu
 .venv/bin/uvicorn app.main:create_app --factory --reload
 ```
@@ -41,9 +42,19 @@ cd backend && .venv/bin/pytest
 | Charge for a ride | `app.services.charges.charge_for_ride(...)`. The **price must come from your server-side ride data**, never from the request. The client must send an `Idempotency-Key` header. See `app/routers/rides_stub.py`. |
 | Call the API from the browser | Send `credentials: "same-origin"`, `Content-Type: application/json`, and an `X-CSRF-Token` header holding the `csrf_token` from `/api/auth/login` or `/api/auth/me`. |
 
+**Server-to-server lookups (rule 20).** Each vertical gets its own service token. Generate one with `python -m app.cli new-service-token`, then add it to `SERVICE_TOKENS` in `.env`, e.g. `{"rides": "..."}`. Call it like this:
+
+```
+POST /api/internal/students/lookup
+Authorization: Bearer <your vertical's token>
+{"student_id": "STU-123456", "fields": ["eligible"]}
+```
+
+Each token can only read its own vertical's fields. The lists are in `app/security/service_auth.py`.
+
 `app/routers/rides_stub.py` is a **placeholder** for the ride team's real booking endpoint.
 
-**Error format** (all endpoints): `{"error": {"code": "...", "message": "..."}}`. Status codes:
+**Error format** (all endpoints): `{"error": {"code": "...", "message": "...", "correlation_id": "..."}}`. Send an `X-Correlation-ID` header and we reuse it, so one action can be traced across every team's logs. Status codes:
 
 - 401: not signed in
 - 402: payment declined

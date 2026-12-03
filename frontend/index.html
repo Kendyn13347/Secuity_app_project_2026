@@ -59,7 +59,8 @@
         <h2>Student ID</h2>
         <p id="sid-status"></p>
         <form id="sid-form">
-          <label>Student ID <input name="student_id" required maxlength="20"></label>
+          <label>Student ID <input name="student_id" required maxlength="10" placeholder="STU-123456"
+            pattern="STU-[0-9]{6}" title="STU- followed by 6 digits, e.g. STU-123456"></label>
           <label>Date of birth <input name="date_of_birth" type="date" required></label>
           <button type="submit">Verify &amp; link</button>
         </form>
@@ -83,6 +84,7 @@
                 <option value="pm_card_chargeDeclined">Visa 0002 (always declines)</option>
               </select>
             </label>
+            <p class="hint">To type in card details instead, add Stripe test keys to backend/.env and restart the server.</p>
           </div>
           <button type="submit">Add card</button>
         </form>

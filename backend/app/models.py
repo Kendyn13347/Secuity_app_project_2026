@@ -84,7 +84,7 @@ class StudentLink(Base):
     # unique on both sides: one account <-> one student ID
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
     student_id: Mapped[str] = mapped_column(String(20), unique=True)
-    status: Mapped[str] = mapped_column(String(20), default="verified")  # verified | revoked
+    status: Mapped[str] = mapped_column(String(20), default="verified")  # verified | ineligible | revoked
     verified_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
     user: Mapped[User] = relationship(back_populates="student_link")

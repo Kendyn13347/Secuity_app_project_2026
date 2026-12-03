@@ -29,6 +29,7 @@ from ..services import audit
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 GENERIC_LOGIN_ERROR = "Invalid email or password."
+SCHOOL_EMAIL_ERROR = "Please enter a correct school email"
 
 
 class RegisterIn(BaseModel):
@@ -70,6 +71,9 @@ def _check_password_rules(password: str, email: str) -> None:
 def register(body: RegisterIn, request: Request, db: Session = Depends(get_db)):
     request.app.state.rate_limiter.hit(f"register-ip:{client_ip(request)}", 10, 3600)
     email = body.email.lower()
+    # Students must sign up with a school email. (Admins are created with the CLI instead.)
+    if not email.endswith(".edu"):
+        raise ApiError(422, "school_email_required", SCHOOL_EMAIL_ERROR)
     _check_password_rules(body.password, email)
     user = User(email=email, password_hash=passwords.hash_password(body.password))
     db.add(user)

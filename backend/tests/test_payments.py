@@ -13,7 +13,7 @@ def book(c, card_id, key=None, ride="campus-shuttle"):
     return c.post("/api/rides/book", json={"ride_id": ride, "payment_method_id": card_id}, headers=headers)
 
 
-def verified_student(app, db, email="alice@school.edu", sid="S1001"):
+def verified_student(app, db, email="alice@school.edu", sid="STU-100001"):
     seed_registrar(db, sid)
     c = signed_in(app, email)
     assert link_student(c, sid).status_code == 201
@@ -93,7 +93,7 @@ def test_user_cannot_see_or_touch_another_users_cards(app, db):
 def test_user_cannot_pay_with_another_users_card(app, db, gateway):
     alice = signed_in(app, "alice@school.edu")
     alice_card = add_card(alice).json()
-    bob = verified_student(app, db, "bob@school.edu", "S2002")
+    bob = verified_student(app, db, "bob@school.edu", "STU-200002")
     r = book(bob, alice_card["id"])
     assert r.status_code == 404
     assert gateway.charges == []

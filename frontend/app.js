@@ -21,7 +21,10 @@ async function api(path, { method = "GET", body, headers = {} } = {}) {
   const res = await fetch("/api" + path, opts);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error((data.error && data.error.message) || "Request failed");
+    const e = data.error || {};
+    // Show the correlation ID so support/other teams can find this error in the logs.
+    const ref = e.correlation_id ? ` (ref: ${e.correlation_id.slice(0, 8)})` : "";
+    const err = new Error((e.message || "Request failed") + ref);
     err.status = res.status;
     err.code = data.error && data.error.code;
     throw err;
@@ -99,6 +102,11 @@ $("#show-login").addEventListener("click", () => { flash(""); showAuthView("logi
 
 onSubmit("#register-form", async (form) => {
   const { email } = formData(form);
+  // Only school emails can sign up. (The server checks this too.)
+  if (!email.trim().toLowerCase().endsWith(".edu")) {
+    flash("Please enter a correct school email", true);
+    return;
+  }
   await api("/auth/register", { method: "POST", body: formData(form) });
   form.reset();
   showAuthView("login");
@@ -128,9 +136,13 @@ $("#logout-all").addEventListener("click", async () => {
 
 async function loadStudentId() {
   const s = await api("/student-id");
-  $("#sid-status").textContent = s.linked
-    ? `Verified: ${s.student_id} (since ${new Date(s.verified_at).toLocaleDateString()})`
-    : "No student ID linked yet. You need one to book rides.";
+  if (!s.linked) {
+    $("#sid-status").textContent = "No student ID linked yet. You need one to book rides.";
+  } else if (s.status === "verified") {
+    $("#sid-status").textContent = `Verified: ${s.student_id} (since ${new Date(s.verified_at).toLocaleDateString()})`;
+  } else {
+    $("#sid-status").textContent = `Linked: ${s.student_id}, but not currently eligible for transportation. Contact student services.`;
+  }
   $("#sid-form").hidden = s.linked;
 }
 

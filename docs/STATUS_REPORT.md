@@ -1,6 +1,6 @@
 # Team 2 Status Report: Security & Payments Vertical Slice
 
-**Status:** all Must Haves implemented, with 85 automated tests passing (`cd backend && .venv/bin/pytest`).
+**Status:** all Must Haves and security rules 20-25 implemented, with 121 automated tests passing (`cd backend && .venv/bin/pytest`).
 
 ## Story 1: Secure login verification
 
@@ -9,7 +9,7 @@
 | Requirement | How it is met |
 |---|---|
 | Hashed passwords | Passwords are hashed with **argon2id** (`app/security/passwords.py`). Plaintext is never stored or logged, and validation errors never echo submitted values. |
-| Sessions with expiry and secure cookies | Server-side sessions. The cookie holds a random 256-bit token; the database stores only its SHA-256 hash. Sessions expire after 30 minutes idle or 12 hours absolute. Cookie flags are `HttpOnly`, `Secure`, `SameSite=Lax`, with the `__Host-` prefix. |
+| Sessions with expiry and secure cookies | Server-side sessions. The cookie holds a random 256-bit token; the database stores only its SHA-256 hash. Sessions expire exactly 1 hour after sign-in (rule 21). Cookie flags are `HttpOnly`, `Secure`, `SameSite=Lax`, with the `__Host-` prefix. |
 | Logout really ends the session | Logout revokes the session row in the database, so a copied cookie stops working. There is also a "Sign out everywhere" option. |
 | Rate limiting and lockout | 5 wrong passwords lock the account for 15 minutes. Logins are also limited to 20 attempts per IP per 5 minutes, which returns 429 with a `Retry-After` header. |
 | Generic errors | Unknown email, wrong password and locked account all return the same "Invalid email or password." Login timing is equalised so response time doesn't reveal whether an account exists. |
@@ -51,6 +51,17 @@
 | **B.** Customer-service tools for breaches | An admin/support role, checked **on the server** (students get 403, and the attempt is audited), can: look up a user; lock or unlock the account (locking also signs them out); force a password reset (signs them out and emails a reset link); sign the user out of all sessions; disable all of a user's stored cards; or remove a card. |
 | Audit log | Records registration, logins, failed logins, lockouts, logout, password reset requests and changes, student ID linking, payment method changes, charges, admin actions and denied admin attempts. It stores who did it, to whom, the IP and the time. Details are scrubbed so passwords, tokens and card data can never be logged. Admins view it via `/api/admin/audit`. |
 
+## Security & system rules 20-25
+
+| Rule | How it is met |
+|---|---|
+| **20.** Service token per vertical, each unlocking only that vertical's fields | Other verticals call `POST /api/internal/students/lookup` with `Authorization: Bearer <token>`. Tokens are set per vertical in `SERVICE_TOKENS`, must be at least 32 characters, and must all be different. A field list per vertical lives in `app/security/service_auth.py`. Asking for another vertical's field returns 403 and is audited. A user's login cookie does not work on this API. |
+| **21.** Student logins expire after 1 hour | Sessions get a fixed 60-minute lifetime from sign-in, and activity doesn't extend it. The setting can't be raised above 60. The cookie also has `Max-Age=3600`. |
+| **22.** `student_id` must be `STU-######` | Checked with `^STU-\d{6}$` on linking and on service lookups. Anything else (lowercase, missing digits, extra spaces) gets 422 `invalid_student_id_format`. |
+| **23.** Every error returns a `correlation_id` | Every request gets an ID, sent back as the `X-Correlation-ID` header and included in every error body, including 401, 404, 415, 422, 429 and 500. A valid incoming `X-Correlation-ID` from another team is reused, and each error is logged with its ID. |
+| **24.** Logs never contain tokens, emails or names | A redaction filter on all loggers (including uvicorn's access log) replaces emails, bearer tokens, Stripe IDs and keys, and long opaque tokens. The audit log drops any `email`/`name`/`token` field and redacts emails or tokens found in its values. We never log request bodies or cookies. |
+| **25.** Student ID lookups are rate-limited | Linking is limited per account (5 per 15 minutes) and per IP (20 per 15 minutes), so creating more accounts doesn't help a guesser. Service lookups are limited per vertical (60 per minute). Hitting a limit is audited. |
+
 ## General rules
 
 - **Secrets:** read only from environment variables. `.env.example` has placeholders, and `.env` is git-ignored.
@@ -65,4 +76,5 @@
 | `test_auth.py` | Login success and failure, generic errors, secure cookies, CSRF, logout, expired and invalid sessions, lockout, IP rate limit, password reset (success, single-use, expired, invalid, no enumeration) |
 | `test_student_id.py` | Link success, invalid ID, wrong DOB, duplicate ID, one ID per account, rate limit |
 | `test_payments.py` | Add, update and remove with test tokens; raw card numbers rejected; cross-user access blocked; booking blocked without a verified ID; idempotent charge; declined and expired cards |
+| `test_security_rules.py` | Rules 20-25: per-vertical field access, token checks, correlation IDs on every error type, log and audit redaction during a full flow |
 | `test_admin.py` | Every admin endpoint returns 403 for students and 401 when signed out; lock, unlock, force reset, revoke sessions, disable and remove cards; audit contents |

@@ -15,6 +15,12 @@
 11. **Admin bootstrap is CLI-only.** Admins are created with `python -m app.cli create-admin`. There is a single admin role with no finer-grained permissions, and admins can't yet require a reason before acting.
 12. **Booking is a stub.** `rides_stub.py` uses a hard-coded price list. The ride team must replace it, keeping `require_verified_student` and `charge_for_ride`.
 13. **Small common-password list.** Next step: check against a breached-password list such as Have I Been Pwned.
+14. **Free text can contain names.** Rule 24: emails and tokens are redacted automatically, but names can't be reliably detected. Support staff should not type names into the "reason" field of admin actions.
+15. **Service tokens are static.** They're shared secrets in `.env` with no expiry. Rotate one by issuing a new token and updating `SERVICE_TOKENS`. Next step: short-lived signed tokens (e.g. OAuth client credentials) or mutual TLS between services.
+16. **Vertical names and field lists are placeholders.** `rides`, `payments` and `ui` need confirming with the other teams.
+17. **Old demo IDs.** A `dev.db` created before rule 22 still has registrar rows like `S1001`, which can no longer be linked. Delete `backend/dev.db` and re-run the seed command for a clean start.
+18. **Seed accounts share one demo password.** `import-students` gives every new account the same password and refuses to run in prod. Students would normally set their own via "Forgot password".
+19. **Seed import uses only 3 columns.** It reads `student_id`, `email` and `transport_eligible`, and pre-links each account. Names, billing refs, accessibility, consent and emergency-contact columns belong to other verticals and aren't stored. `STUDENT_DRIVER` rows are imported as normal student accounts; driver features belong to another team.
 
 ## Could Have items (not built; need approval)
 
